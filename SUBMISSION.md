@@ -1,6 +1,6 @@
 # SUBMISSION — 科研多步骤数据分析 Skill（weekly-skill）
 
-> 题目：`agent-6aefb2fd` · 作品：`weekly-skill` v1.0.0 · GitHub：https://github.com/Bitviwa/multistep-data-analysis-skill
+> 题目：`agent-6aefb2fd` · 作品：`weekly-skill` v1.1.0 · GitHub：https://github.com/Bitviwa/multistep-data-analysis-skill
 
 ## 好任务：这道题解决什么真实问题，为什么值得做
 
@@ -49,4 +49,4 @@ python3 /skills/weekly-skill/scripts/run_pipeline.py \
 | 异常处理 | 出错就断，或静默吞掉 | 10 类异常：识别 → 处置 → 记录 → 继续，先保住部分结果 | `result.json:anomalies / limits`、`tests/run_tests.py`（26 项断言全过） |
 | 可复跑 | 依赖手工步骤/个人路径 | 无随机、无网络、无绝对路径写死；重复运行结果一致（幂等） | `manifest.json`、本地 3 模拟案例 × 2 次运行一致 |
 
-**本地自测**（合成数据，非官方案例）：3 个模拟案例（回归 / 三组比较 / SQLite+分类，覆盖 dict/list/str 三种 `output_contract` 形态）全部 `status=success`、契约完整、复算通过、两次运行结果一致；`tests/run_tests.py` 26/26 通过（含空表、GBK 编码、常量列、类型不符、坏 SQLite、缺 case.json）。
+**本地自测**（合成数据，非官方案例）：3 个模拟案例（回归 / 三组比较 / SQLite+分类，覆盖 dict/list/str 三种 `output_contract` 形态）全部 `status=success`、契约完整、复算通过、两次运行结果一致；`tests/run_tests.py` 31/31 通过（含空表、GBK 编码、常量列、类型不符、坏 SQLite、缺 case.json）。

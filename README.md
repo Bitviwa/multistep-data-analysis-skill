@@ -3,7 +3,7 @@
 > 面向 Agent（也可被人直接使用）的**多步骤科研数据分析**工作流：**契约驱动 × 行数账本 × 复算校验**。
 > 输入一个案例（`/input/case.json` + `/input/task.md` + 表格/SQLite 数据），输出一站式 `result.json`、组会级 `report.md`、图表（PNG + 数据表 + 图注）与完整证据链。
 >
-> 适用题目：Playground `agent-6aefb2fd`（科研多步骤数据分析 Skill）。版本 v1.0.0。
+> 适用题目：Playground `agent-6aefb2fd`（科研多步骤数据分析 Skill）。版本 v1.1.0。
 
 ## 快速开始（评测环境）
 

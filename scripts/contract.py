@@ -163,6 +163,37 @@ SEMANTIC = {
 }
 
 
+# fuzzy rules: if a contract field name contains one of the keywords, map to a standard getter
+FUZZY = [
+    (("summary", "abstract", "overview", "tldr", "brief"), "summary"),
+    (("finding", "insight", "conclusion", "takeaway", "key_result", "answer", "result"), "findings"),
+    (("fig", "chart", "plot", "visual"), "figures"),
+    (("clean", "table", "data_preview"), "tables"),
+    (("check", "qa", "quality", "valid"), "checks"),
+    (("anomal", "issue", "error", "problem"), "anomalies"),
+    (("uncertain", "limitation", "limit", "caveat"), "uncertainties"),
+    (("stat", "test", "hypothes", "regress", "correl"), "stats"),
+    (("sql", "query", "database", "db", "schema"), "sql"),
+    (("dict", "field", "column"), "data_dictionary"),
+    (("source", "input", "file"), "sources"),
+    (("evidence",), "evidence_index"),
+    (("method", "protocol", "rationale"), "method_rationale"),
+    (("recomput", "reproduc", "verif"), "recompute"),
+    (("report",), "report"),
+    (("manifest",), "manifest"),
+]
+
+
+def _fuzzy_lookup(nk):
+    for kws, target in FUZZY:
+        for kw in kws:
+            if kw in nk:
+                getter = SEMANTIC.get(target)
+                if getter is not None:
+                    return getter, target
+    return None, None
+
+
 def fill_contract_fields(result, contract):
     """Ensure every contract field exists at the top level of result.
 
@@ -178,6 +209,8 @@ def fill_contract_fields(result, contract):
             continue
         nk = norm_key(name)
         getter = SEMANTIC.get(nk)
+        if getter is None:
+            getter, _ = _fuzzy_lookup(nk)
         val = None
         if getter is not None:
             try:

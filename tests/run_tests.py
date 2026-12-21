@@ -175,6 +175,39 @@ def main():
         results.append(_ok(res is not None, "t8 missing case.json still writes result.json"))
         results.append(_ok(res and res.get("status") in ("partial", "failed"), "t8 missing case.json status honest"))
 
+        # ---- t10: xlsx stdlib fallback (minimal xlsx built with zipfile) ----------------
+        import zipfile
+        d10 = os.path.join(tmp, "t10")
+        os.makedirs(d10, exist_ok=True)
+        sheet = ['<?xml version="1.0" encoding="UTF-8"?>',
+                 '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>']
+        sheet.append('<row r="1"><c r="A1" t="inlineStr"><is><t>x1</t></is></c>'
+                     '<c r="B1" t="inlineStr"><is><t>y</t></is></c></row>')
+        for i in range(2, 22):
+            sheet.append('<row r="%d"><c r="A%d"><v>%d.5</v></c><c r="B%d"><v>%d.25</v></c></row>'
+                         % (i, i, i, i, i * 2))
+        sheet.append('</sheetData></worksheet>')
+        with zipfile.ZipFile(os.path.join(d10, "data.xlsx"), "w") as z:
+            z.writestr("[Content_Types].xml", '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>')
+            z.writestr("xl/workbook.xml", '<?xml version="1.0"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"/></sheets></workbook>')
+            z.writestr("xl/worksheets/sheet1.xml", "".join(sheet))
+        case = {"case_id": "t10", "task": "xlsx fallback test", "output_contract": {"summary": "s"}}
+        p, res, out = _run(tmp, "t10", case, {})
+        results.append(_ok(p.returncode == 0 and res and res.get("status") == "success", "t10 xlsx stdlib fallback parsed"))
+        results.append(_ok(res and "x1" in (res.get("tables", {}).get("clean_table", {}).get("columns") or []), "t10 xlsx columns preserved"))
+
+        # ---- t11: fuzzy contract mapping ---------------------------------------------
+        case = {"case_id": "t11", "task": "fuzzy contract test",
+                "output_contract": {"key_insights": "list", "charts": "list", "quality_checks": "list", "db_summary": "obj"}}
+        rows = [[round(random.gauss(0, 1), 2), round(random.gauss(0, 1), 2)] for _ in range(24)]
+        os.makedirs(os.path.join(tmp, "t11"), exist_ok=True)
+        _csv(os.path.join(tmp, "t11", "data.csv"), ["a", "b"], rows)
+        p, res, out = _run(tmp, "t11", case, {})
+        results.append(_ok(p.returncode == 0 and res is not None, "t11 fuzzy contract runs"))
+        results.append(_ok(res and res.get("key_insights") is not None and res.get("charts") is not None
+                           and res.get("quality_checks") is not None, "t11 fuzzy fields filled"))
+        results.append(_ok(res and (res.get("contract_check") or {}).get("satisfied") is True, "t11 fuzzy contract satisfied"))
+
         # ---- t9: volume / file count -----------------------------------------------
         vol = res.get("artifact_volume") or {}
         results.append(_ok(vol.get("within_limits") is True, "t9 artifact volume within limits"))

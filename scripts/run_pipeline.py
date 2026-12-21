@@ -383,12 +383,36 @@ def run(args):
 
     summary = _build_summary(case_id, status, main_meta, quality, findings, limits, errors)
 
+    # ---- task questions: extract + best-effort answer from findings --------------
+    task_questions = []
+    try:
+        import re as _re
+        for q in ingest_mod.extract_questions(task_text):
+            q_norm = _re.sub(r"[^a-z0-9\u4e00-\u9fff]+", " ", q.lower()).split()
+            best, best_score = None, 0
+            for f in findings:
+                st = f.get("statement", "").lower()
+                score = sum(1 for tok in q_norm if len(tok) >= 3 and tok in st)
+                if score > best_score:
+                    best, best_score = f, score
+            if best is not None and best_score >= 1:
+                task_questions.append({"question": q, "answer": best.get("statement"),
+                                       "evidence": best.get("evidence"), "matched": True})
+            else:
+                task_questions.append({"question": q, "answer": None,
+                                       "evidence": None, "matched": False,
+                                       "note": "no direct finding matched; see findings/report"})
+    except Exception:
+        task_questions = []
+
     result = {
         "case_id": case_id,
         "status": status,
         "summary": summary,
         "task_excerpt": profile.get("task_excerpt"),
         "output_contract_echo": ctx.get("output_contract"),
+        "evidence_scope_echo": ctx.get("evidence_scope"),
+        "task_questions": task_questions,
         "contract_check": {},
         "findings": findings,
         "checks": checks,
@@ -427,12 +451,21 @@ def run(args):
                 "figures_with_data_tables": sum(1 for f in (viz_meta.get("figures") or []) if f.get("data")),
                 "checks_total": len(checks),
                 "anomalies_total": len(anomalies),
+                "findings_total": len(findings),
+                "sql_queries_total": len(sql_result.get("queries") or []),
+                "task_questions_total": len(task_questions),
             },
         },
     }
 
     # contract fields -> top-level (appended at the end, echo kept near the top)
     gaps = contract_mod.fill_contract_fields(result, contract)
+    try:
+        result["skill"]["self_check"]["contract_fields_filled"] = sum(
+            1 for f in (contract.get("fields") or []) if result.get(f["name"]) is not None)
+        result["skill"]["self_check"]["contract_gaps"] = len(gaps)
+    except Exception:
+        pass
     if gaps:
         result["contract_gaps"] = gaps
         uncertainties.append({"topic": "contract_gaps",
@@ -457,6 +490,13 @@ def run(args):
     except Exception as e:
         errors.append("validate_failed: %s" % short_exc(e))
         result.setdefault("limits", []).append("validation failed: %s" % short_exc(e))
+
+    try:
+        result["skill"]["self_check"]["checks_total"] = len(result.get("checks") or [])
+        result["skill"]["self_check"]["recompute_passed"] = bool((result.get("recompute") or {}).get("passed"))
+        result["skill"]["self_check"]["status_after_validation"] = result.get("status")
+    except Exception:
+        pass
 
     # final write of result.json + report.md so that status/recompute reflect validation
     write_json(os.path.join(out_dir, "result.json"), result)

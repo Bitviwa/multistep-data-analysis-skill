@@ -25,7 +25,7 @@
 | --- | --- | --- |
 | 新增能力 | 5 | M1 契约驱动自动对齐（未见过的 `output_contract` 字段名也能语义映射 + 回显 + gap 记录）；M7 一站式证据 + 体积控制；SQLite 只读自省 + 任务 SQL 抽取执行 |
 | 方法改进 | 5 | M2 行数账本（规则即执行日志，异常值只标记不删除）；M3 前提门控检验 + BH + 效应量；M5 独立复算门控（不一致自动降级 status）；M6 降级不崩溃状态机 |
-| 创新证据 | 5 | `references/PROTOCOL.md`（公式/阈值/规则与代码同版本）；`references/CASE_ADAPTATION.md`（形态矩阵 + 降级矩阵）；`result.json:skill.mechanisms`（问题→机制→证据）；`tests/run_tests.py` 26 项断言；`CHANGELOG.md` |
+| 创新证据 | 5 | `references/PROTOCOL.md`（公式/阈值/规则与代码同版本）；`references/CASE_ADAPTATION.md`（形态矩阵 + 降级矩阵）；`result.json:skill.mechanisms`（问题→机制→证据）；`tests/run_tests.py` 31 项断言；`CHANGELOG.md` |
 
 ## 4. 可靠体验（10）
 
@@ -55,7 +55,7 @@
 | 模拟案例 1（回归，420 行 × 9 列，dict 契约） | `status=success`；去重 1 行、缺失 3 格（2 填补）、IQR 标记 2；R²≈0.84；契约完整；复算 11/11；幂等 ✓ |
 | 模拟案例 2（三组比较，150 行 × 5 列，list 契约） | `status=success`；去重 2 行、缺失 1 格；4 个检验全部显著（ANOVA/Kruskal + BH + 效应量）；契约完整；复算通过；幂等 ✓ |
 | 模拟案例 3（SQLite + 分类，180 行 × 14 列，str 契约） | `status=success`；`class` 数字编码自动识别为类别；13 个检验（ANOVA/Kruskal）；SQL 17 条（含任务 SQL，返回 3 行）；契约 7 字段完整；幂等 ✓ |
-| `tests/run_tests.py` | 26/26 断言通过（含 6 类异常场景） |
+| `tests/run_tests.py` | 31/31 断言通过（含 6 类异常场景、xlsx 标准库回退、模糊契约） |
 | 产物体积 | `result.json` 36–76KB；单案例文本总量 < 150KB；文件数 < 30（PNG 除外） |
 | 耗时 | 合成案例单次 < 2 秒（Windows / Python 3.13） |
 

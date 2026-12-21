@@ -189,16 +189,103 @@ def parse_delimited(text, delimiter, max_rows=50000):
     return columns, rows, notes
 
 
-def _read_excel(path):
-    if not HAS_PANDAS:
-        return None, None, "excel_requires_pandas_or_openpyxl"
+def _matrix_to_table(matrix):
+    """Convert a raw matrix (list of lists) into (columns, rows, notes) with header detection."""
+    raw = [r for r in matrix if any((str(c) if c is not None else "").strip() for c in r)]
+    if not raw:
+        return [], [], ["empty_file"]
+    first = ["" if c is None else str(c) for c in raw[0]]
+    num_like = sum(1 for c in first if to_float(c) is not None)
+    has_header = num_like < max(1, len(first) // 2)
+    notes = []
+    if has_header:
+        columns = _clean_columns(first)
+        data_rows = raw[1:]
+    else:
+        columns = ["col_%d" % (i + 1) for i in range(len(first))]
+        data_rows = raw
+        notes.append("no_header_detected")
+    rows = []
+    for r in data_rows:
+        d = {}
+        for i, c in enumerate(columns):
+            v = r[i] if i < len(r) else ""
+            if v is None:
+                v = ""
+            d[c] = v.strip() if isinstance(v, str) else v
+        rows.append(d)
+    return columns, rows, notes
+
+
+def _read_xlsx_stdlib(path):
+    """Pure-stdlib .xlsx reader (zip + XML): fallback when pandas/openpyxl/xlrd are unavailable."""
+    import zipfile
+    import xml.etree.ElementTree as ET
     try:
-        df = pd.read_excel(path)
-        df.columns = _clean_columns(list(df.columns))
-        rows = df.where(pd.notnull(df), None).to_dict(orient="records")
-        return list(df.columns), rows, None
+        z = zipfile.ZipFile(path)
     except Exception as e:
-        return None, None, "excel_read_failed: %s" % e
+        return None, None, "xlsx_zip_failed: %s" % e
+    ns = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+    try:
+        shared = []
+        if "xl/sharedStrings.xml" in z.namelist():
+            root = ET.fromstring(z.read("xl/sharedStrings.xml"))
+            for si in root.findall(ns + "si"):
+                shared.append("".join(t.text or "" for t in si.iter(ns + "t")))
+        sheets = sorted(n for n in z.namelist()
+                        if n.startswith("xl/worksheets/sheet") and n.endswith(".xml"))
+        if not sheets:
+            return None, None, "xlsx_no_worksheet"
+        root = ET.fromstring(z.read(sheets[0]))
+        matrix = []
+        for row in root.iter(ns + "row"):
+            cells = {}
+            for c in row.findall(ns + "c"):
+                ref = c.get("r") or ""
+                letters = "".join(ch for ch in ref if ch.isalpha())
+                col_idx = 0
+                for ch in letters:
+                    col_idx = col_idx * 26 + (ord(ch.upper()) - 64)
+                col_idx = max(0, col_idx - 1)
+                t = c.get("t")
+                v = c.find(ns + "v")
+                if t == "s" and v is not None:
+                    try:
+                        val = shared[int(v.text)]
+                    except Exception:
+                        val = v.text
+                elif t == "inlineStr":
+                    is_el = c.find(ns + "is")
+                    val = "".join(tt.text or "" for tt in is_el.iter(ns + "t")) if is_el is not None else ""
+                else:
+                    val = v.text if v is not None else ""
+                cells[col_idx] = val
+            if cells:
+                width = max(cells.keys()) + 1
+                matrix.append([cells.get(i, "") for i in range(width)])
+        if not matrix:
+            return None, None, "xlsx_empty"
+        cols, rows, notes = _matrix_to_table(matrix)
+        return cols, rows, None if not notes else ";".join(notes)
+    except Exception as e:
+        return None, None, "xlsx_stdlib_failed: %s" % e
+
+
+def _read_excel(path):
+    """Try pandas first; fall back to the stdlib xlsx reader (works without pandas/xlrd)."""
+    err = None
+    if HAS_PANDAS:
+        try:
+            df = pd.read_excel(path)
+            df.columns = _clean_columns(list(df.columns))
+            rows = df.where(pd.notnull(df), None).to_dict(orient="records")
+            return list(df.columns), rows, None
+        except Exception as e:
+            err = "excel_read_failed: %s" % e
+    cols, rows, err2 = _read_xlsx_stdlib(path)
+    if cols is not None:
+        return cols, rows, err2
+    return None, None, err or err2 or "excel_read_failed"
 
 
 def _read_json_table(path):
@@ -230,9 +317,11 @@ def read_table_file(path):
             return cols, rows, meta
         if ext in (".xlsx", ".xls"):
             cols, rows, err = _read_excel(path)
-            if err:
+            if cols is None:
                 meta["error"] = err
                 return None, None, meta
+            if err:
+                meta["notes"].append(err)
             return cols, rows, meta
         if ext == ".json":
             cols, rows, err = _read_json_table(path)
@@ -598,3 +687,23 @@ def ingest(case_path, task_path, input_dir, work_dir):
         "anomalies": anomalies,
     }
     return ctx
+
+
+def extract_questions(task_text):
+    """Extract explicit questions / numbered requirements from the task text (best-effort)."""
+    qs, seen = [], set()
+    if not task_text:
+        return qs
+    for line in task_text.splitlines():
+        raw = line.strip()
+        if not raw or len(raw) > 400:
+            continue
+        s = re.sub(r"^\s*(?:[-*•]|\d+[\.\)、]|[Qq]\d+[:：])\s*", "", raw).strip()
+        is_q = s.endswith("?") or s.endswith("？")
+        numbered = bool(re.match(r"^\s*(?:\d+[\.\)、]|[Qq]\d+[:：])\s*\S", raw))
+        if (is_q or numbered) and 6 <= len(s) <= 300:
+            key = s.lower()
+            if key not in seen:
+                seen.add(key)
+                qs.append(s)
+    return qs[:8]

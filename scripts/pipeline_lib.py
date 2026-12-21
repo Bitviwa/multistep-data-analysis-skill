@@ -17,7 +17,7 @@ import time
 import traceback
 
 SKILL_NAME = "weekly-skill"
-SKILL_VERSION = "1.0.0"
+SKILL_VERSION = "1.1.0"
 
 # ---------------------------------------------------------------------------
 # Optional dependencies (probed once)

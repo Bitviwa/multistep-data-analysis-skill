@@ -3,7 +3,7 @@ name: weekly-skill
 description: Multistep scientific data analysis for tabular research cases (CSV/TSV/Excel/SQLite). Use when a task asks to profile, clean, describe, test, visualize, query and report data, and to write result.json containing output_contract fields, evidence and quality checks. Runs a deterministic pipeline (ingest -> clean -> stats -> figures -> sqlite -> report -> validate) in one command.
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
   entrypoint: scripts/run_pipeline.py
 ---
 

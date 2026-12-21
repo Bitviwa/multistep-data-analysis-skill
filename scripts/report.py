@@ -31,6 +31,38 @@ def render_report(result):
          (result.get("skill") or {}).get("version", ""),
          main_meta.get("name", "n/a"), main_meta.get("n_rows", "n/a"), main_meta.get("n_cols", "n/a")))
     A("")
+    A("## 0. 一页速览")
+    A("")
+    stats0 = result.get("stats") or {}
+    q0 = (result.get("cleaning") or {}).get("quality") or {}
+    tests0 = stats0.get("tests") or []
+    figs0 = result.get("figures") or []
+    sql0 = result.get("sql") or {}
+    checks0 = result.get("checks") or []
+    rec0 = result.get("recompute") or {}
+    cc0 = result.get("contract_check") or {}
+    tgt0 = stats0.get("target") or {}
+    reg0 = stats0.get("regression") or {}
+    clf0 = stats0.get("classification") or {}
+    A(_tbl(["项目", "值"], [
+        ["状态", status],
+        ["数据", "%s（%s 行 × %s 列）" % (main_meta.get("name", "n/a"), main_meta.get("n_rows", "n/a"),
+                                         main_meta.get("n_cols", "n/a"))],
+        ["清洗", "保留 %s 行（去重删除 %s，缺失 %s 格，IQR 标记异常 %s 格）"
+                 % (q0.get("n_rows", "n/a"), q0.get("rows_removed_as_duplicates", 0),
+                    q0.get("missing_cells", 0), q0.get("outlier_cells_flagged", 0))],
+        ["目标列", ("%s（%s）" % (tgt0.get("column"), tgt0.get("kind"))) if tgt0 else "未检测到（探索性分析）"],
+        ["假设检验", "%d 个，显著 %d 个" % (len(tests0), sum(1 for t in tests0 if t.get("significant")))],
+        ["回归", ("R²=%s（n=%s）" % (fmt_num(reg0.get("r2")), reg0.get("n"))) if reg0.get("r2") is not None else "不适用"],
+        ["分类基线", ("%s，准确率 %s" % (clf0.get("model"), fmt_num(clf0.get("accuracy")))) if clf0.get("available") else "未运行"],
+        ["图表", "%d 张（带数据表 %d 张）" % (len(figs0), sum(1 for f in figs0 if f.get("data")))],
+        ["SQL", "%d 个数据库，%d 条查询" % (len(sql0.get("databases") or []), len(sql0.get("queries") or []))],
+        ["检查点", "%d 项（warn/fail %d 项）" % (len(checks0), sum(1 for c in checks0 if c.get("status") in ("warn", "fail")))],
+        ["复算", "通过 %s/%s" % (rec0.get("passed_count", "?"), rec0.get("checked", "?"))],
+        ["契约", "required=%d, present=%d, complete=%s" % (len(cc0.get("required") or []),
+                                                       len(cc0.get("present") or []), cc0.get("complete"))],
+    ]))
+    A("")
     A("## 摘要")
     A("")
     A(result.get("summary") or "（无摘要）")
@@ -48,6 +80,14 @@ def render_report(result):
     task_excerpt = result.get("task_excerpt") or ""
     if task_excerpt:
         A("- 任务要点：%s" % truncate(task_excerpt, 300))
+    qs = result.get("task_questions") or []
+    if qs:
+        A("")
+        A("### 任务问题与作答（自动匹配 findings）")
+        A(_tbl(["问题", "作答", "匹配"],
+               [[truncate(q.get("question"), 60),
+                 truncate(q.get("answer"), 100) if q.get("answer") else "（未直接匹配，见 findings）",
+                 "是" if q.get("matched") else "否"] for q in qs]))
     A("- 输入文件：")
     for s in (result.get("sources") or [])[:10]:
         A("  - `%s`（%s 字节，sha256 `%s`）" % (s.get("name", s.get("path", "?")), s.get("size", "?"),
@@ -227,5 +267,18 @@ def render_report(result):
     A("- 重跑命令：`python3 /skills/weekly-skill/scripts/run_pipeline.py --case /input/case.json "
       "--task /input/task.md --out /app/output --work /app/work`")
     A("- 产物清单：见 `manifest.json`（每个文件的大小与 sha256）。")
+    A("")
+
+    # 9 conclusions & suggestions
+    A("## 9. 结论与建议")
+    A("")
+    fs = result.get("findings") or []
+    if fs:
+        for f in fs[:4]:
+            A("- 结论：%s" % f.get("statement", ""))
+        A("- 建议：对上述显著结果结合前提检查（`stats.tests[].assumptions`）复核；异常值仅被标记未删除，"
+          "若业务上需剔除可按 `cleaning.outlier_stats` 的阈值单独处理并重跑；报告数字可用 `recompute` 复算。")
+    else:
+        A("- 未得到达到显著性阈值的差异/相关；建议检查样本量与检验功效，或补充变量后重跑。")
     A("")
     return "\n".join(L) + "\n"

@@ -9,6 +9,10 @@
 | `summary` | str | 1–3 句摘要（数据规模、清洗影响、主要发现、状态说明） |
 | `task_excerpt` | str | 任务文本摘要（≤600 字符） |
 | `output_contract_echo` | any | 原 `output_contract` 原样回显（dict/list/str/null） |
+| `evidence_scope_echo` | any | 原 `evidence_scope` 回显（评分所需证据范围） |
+| `task_questions` | list | 任务问句/编号要求抽取 + findings 最佳匹配作答（`matched=false` 时显式说明） |
+| `evidence_scope_echo` | any | 原 `evidence_scope` 回显（评分所需证据范围） |
+| `task_questions` | list | 任务问句/编号要求抽取 + findings 最佳匹配作答（`matched=false` 时显式说明） |
 | `contract_check` | obj | `{satisfied, complete, required[], present[], missing[], null_fields[]}` |
 | `contract_gaps` | list | 契约字段无法计算时的 `{field, reason}`（仅在有缺口时出现） |
 | `findings` | list | `{statement, evidence, value}`，最多 10 条 |
@@ -47,7 +51,7 @@
 对每个契约字段 `f`：
 
 1. `result` 顶层已有同名且非 null → 满足。
-2. 否则查语义映射表 `SEMANTIC`（`norm_key(f)` → getter），例如：
+2. 否则查语义映射表 `SEMANTIC`（`norm_key(f)` → getter）；未命中时再走 `FUZZY` 关键词模糊映射（如 `key_insights→findings`、`charts→figures`、`quality_checks→checks`、`db_summary→sql`）。例如：
    - `summary/abstract/conclusion/answer` → `result.summary`
    - `findings/insights/results/key_findings/key_results/analysis` → `result.findings`
    - `figures/charts/plots/visualizations` → `result.figures`
