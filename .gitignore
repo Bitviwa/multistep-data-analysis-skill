@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.DS_Store
+*.png
+*.jpg
+*.pdf
+*.docx
+*.pptx
+*.xlsx
+*.db
+*.sqlite
+*.sqlite3
+work/

@@ -1,0 +1,18 @@
+{
+  "_note": "EXAMPLE ONLY — 合成小数据示例，不是官方评测案例，也不是预制答案。",
+  "case_id": "example-demo",
+  "task": "示例任务：对这份合成小表做质量检查、清洗、描述统计、按 group 分组比较、出图并写一份报告。",
+  "data": {"path": "example_data.csv"},
+  "data_dictionary": {
+    "group": {"description": "分组（A/B）", "role": "target"},
+    "x1": {"description": "示例数值特征 1", "unit": "unit"},
+    "x2": {"description": "示例数值特征 2", "unit": "unit"}
+  },
+  "output_contract": {
+    "summary": "string",
+    "findings": "list",
+    "figures": "list",
+    "checks": "list",
+    "report": "path"
+  }
+}
