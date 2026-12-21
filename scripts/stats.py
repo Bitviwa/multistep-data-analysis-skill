@@ -16,6 +16,8 @@ from pipeline_lib import (
 
 TARGET_HINTS = {"target", "label", "class", "species", "outcome", "response", "grade",
                 "quality", "diagnosis", "result", "y"}
+TARGET_TOKENS = {"strength", "score", "price", "value", "rate", "level", "amount", "count",
+                 "output", "index", "measure", "compressive", "response", "target"}
 GROUP_HINTS = {"group", "category", "type", "species", "class", "label", "treatment",
                "arm", "cohort", "cluster"}
 
@@ -111,6 +113,7 @@ def detect_target(columns, dtypes, data_dictionary, task_text):
     scored = []
     for i, c in enumerate(columns):
         nk = norm_key(c)
+        tokens = [t for t in nk.split("_") if len(t) >= 3]
         t = dtypes.get(c, "text")
         if t in ("empty",):
             continue
@@ -125,29 +128,59 @@ def detect_target(columns, dtypes, data_dictionary, task_text):
         if nk in TARGET_HINTS:
             score += 2
             why.append("exact name hint")
+        elif any(tok in TARGET_HINTS for tok in tokens):
+            score += 2
+            why.append("token name hint")
+        elif any(tok in TARGET_TOKENS for tok in tokens):
+            score += 1
+            why.append("secondary token hint")
+        matched = False
         if ttext and nk and nk in ttext:
             score += 1
+            matched = True
             why.append("mentioned in task text")
-            if re.search(r"(predict|target|label|classif|regress|预测|目标|分类|回归|因变量)[^.]{0,60}" + re.escape(nk), ttext):
-                score += 3
-                why.append("task text points at it")
+        elif ttext and any(len(tok) >= 4 and tok in ttext for tok in tokens):
+            score += 1
+            matched = True
+            why.append("column token mentioned in task text")
+        if matched and re.search(
+            r"(predict|target|label|classif|regress|预测|目标|分类|回归|因变量)[^.]{0,80}" + re.escape(nk[:24]), ttext
+        ):
+            score += 3
+            why.append("task text points at it")
         # UCI convention: target is often the last column -> tiny tie-break
         if i == len(columns) - 1:
             score += 0.5
         scored.append((score, c, t, why))
     scored.sort(key=lambda x: (-x[0], -columns.index(x[1])))
-    if not scored or scored[0][0] < 1:
-        return None, None, "no column passed the target heuristic"
-    score, col, t, why = scored[0]
-    if t == "numeric":
-        uniq = (data_dictionary or {}).get(col, {}).get("unique")
-        if uniq is not None and 2 <= uniq <= 10:
-            return col, "categorical", "; ".join(why + ["numeric-coded classes (%d unique) -> categorical" % uniq])
-        # numeric target with a name hint is a regression target; require a hint
-        if score < 2:
-            return None, None, "no target heuristic matched strongly enough"
-        return col, "numeric", "; ".join(why)
-    return col, "categorical", "; ".join(why)
+    if scored and scored[0][0] >= 1:
+        score, col, t, why = scored[0]
+        if t == "numeric":
+            uniq = (data_dictionary or {}).get(col, {}).get("unique")
+            if uniq is not None and 2 <= uniq <= 10:
+                return col, "categorical", "; ".join(why + ["numeric-coded classes (%d unique) -> categorical" % uniq])
+            # numeric target: accept if it has a name/token hint or the task text points at it
+            if score < 2:
+                # weak signal: allow only if it is the last column and has a secondary hint
+                if not any("secondary token hint" in w or "token name hint" in w or "exact name hint" in w for w in why):
+                    return None, None, "no target heuristic matched strongly enough"
+            return col, "numeric", "; ".join(why)
+        return col, "categorical", "; ".join(why)
+
+    # ---- fallback for headerless tables (col_1..col_n): UCI-style heuristics ----
+    dd = data_dictionary or {}
+    cat_cols = [c for c in columns if dtypes.get(c) in ("categorical", "text")
+                and 2 <= (dd.get(c, {}).get("unique") or 0) <= 10]
+    if len(cat_cols) == 1:
+        return cat_cols[0], "categorical", "headerless fallback: single categorical column"
+    if len(cat_cols) > 1:
+        return None, None, "headerless fallback: multiple categorical columns, ambiguous"
+    coded = [c for c in columns if dtypes.get(c) == "numeric"
+             and 2 <= (dd.get(c, {}).get("unique") or 0) <= 10
+             and c in (columns[0], columns[-1])]
+    if len(coded) == 1:
+        return coded[0], "categorical", "headerless fallback: numeric-coded class at first/last column"
+    return None, None, "no column passed the target heuristic"
 
 
 # ---------------------------------------------------------------------------
